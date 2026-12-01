@@ -67,7 +67,7 @@ jobs:
       - name: Package app zip and DMG
         run: ./scripts/package-macos-release.sh "${{ matrix.arch }}"
       - name: Upload architecture artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Recordr-macOS-${{ matrix.arch }}
           path: release/artifacts/*
