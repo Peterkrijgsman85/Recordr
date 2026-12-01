@@ -1,0 +1,53 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs/promises')
+const os = require('os')
+const path = require('path')
+const { DAY_MS, purgeExpiredRecordings } = require('../electron/services/retention.cjs')
+
+test('removes expired recording and every associated artifact while retaining recent data', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordr-retention-'))
+  const audioDir = path.join(root, 'Recordings'), transcriptsDir = path.join(root, 'Transcripts'), dataFile = path.join(root, 'recordings.json')
+  await fs.mkdir(audioDir); await fs.mkdir(transcriptsDir)
+  const now = Date.UTC(2026, 11, 1, 12)
+  const oldAudio = path.join(audioDir, 'old.wav'), newAudio = path.join(audioDir, 'new.wav')
+  await fs.writeFile(oldAudio, 'old'); await fs.writeFile(newAudio, 'new')
+  await fs.writeFile(path.join(transcriptsDir, 'old.srt'), 'old transcript')
+  await fs.writeFile(path.join(transcriptsDir, 'live-old.wav'), 'old live')
+  await fs.writeFile(path.join(transcriptsDir, 'new.srt'), 'new transcript')
+  await fs.writeFile(dataFile, JSON.stringify([
+    { id: 'old', createdAt: new Date(now - 31 * DAY_MS).toISOString(), audioPath: oldAudio, summary: 'private', meetingMemory: { compact: 'private' } },
+    { id: 'new', createdAt: new Date(now - 5 * DAY_MS).toISOString(), audioPath: newAudio, summary: 'keep' },
+  ]))
+  const result = await purgeExpiredRecordings({ dataFile, audioDir, transcriptsDir, now })
+  assert.equal(result.removedRecordings, 1)
+  const records = JSON.parse(await fs.readFile(dataFile, 'utf8'))
+  assert.deepEqual(records.map(record => record.id), ['new'])
+  assert.ok(records[0].expiresAt)
+  await assert.rejects(fs.access(oldAudio)); await assert.rejects(fs.access(path.join(transcriptsDir, 'old.srt'))); await assert.rejects(fs.access(path.join(transcriptsDir, 'live-old.wav')))
+  await fs.access(newAudio); await fs.access(path.join(transcriptsDir, 'new.srt'))
+  await fs.rm(root, { recursive: true, force: true })
+})
+
+test('keeps a recording until the exact 30-day boundary', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordr-boundary-'))
+  const audioDir = path.join(root, 'a'), transcriptsDir = path.join(root, 't'), dataFile = path.join(root, 'r.json')
+  await fs.mkdir(audioDir); await fs.mkdir(transcriptsDir)
+  const now = Date.UTC(2026, 11, 1, 12), audio = path.join(audioDir, 'boundary.wav')
+  await fs.writeFile(audio, 'x'); await fs.writeFile(dataFile, JSON.stringify([{ id: 'boundary', createdAt: new Date(now - 30 * DAY_MS).toISOString(), audioPath: audio }]))
+  const result = await purgeExpiredRecordings({ dataFile, audioDir, transcriptsDir, now })
+  assert.equal(result.removedRecordings, 0)
+  await fs.rm(root, { recursive: true, force: true })
+})
+
+test('never deletes an audio path outside the Recordr recordings directory', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordr-safe-delete-'))
+  const audioDir = path.join(root, 'Recordings'), transcriptsDir = path.join(root, 'Transcripts'), dataFile = path.join(root, 'recordings.json')
+  await fs.mkdir(audioDir); await fs.mkdir(transcriptsDir)
+  const outside = path.join(root, 'must-stay.txt'), now = Date.UTC(2026, 11, 1, 12)
+  await fs.writeFile(outside, 'keep')
+  await fs.writeFile(dataFile, JSON.stringify([{ id: 'tampered', createdAt: new Date(now - 40 * DAY_MS).toISOString(), audioPath: outside }]))
+  await purgeExpiredRecordings({ dataFile, audioDir, transcriptsDir, now })
+  assert.equal(await fs.readFile(outside, 'utf8'), 'keep')
+  await fs.rm(root, { recursive: true, force: true })
+})

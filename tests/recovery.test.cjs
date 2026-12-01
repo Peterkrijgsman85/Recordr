@@ -1,0 +1,18 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs/promises')
+const os = require('os')
+const path = require('path')
+const { recoverInterruptedSessions } = require('../electron/services/recovery.cjs')
+
+test('repairs and restores an interrupted WAV recording from its journal', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordr-recovery-')), sessionsDir=path.join(root,'Sessions'), audioDir=path.join(root,'Recordings')
+  await fs.mkdir(sessionsDir); await fs.mkdir(audioDir)
+  const id='session-1', tempPath=path.join(audioDir,`.${id}.wav.part`), pcm=Buffer.alloc(32000,1)
+  await fs.writeFile(tempPath,Buffer.concat([Buffer.alloc(44),pcm]))
+  await fs.writeFile(path.join(sessionsDir,`${id}.json`),JSON.stringify({id,title:'Onderbroken vergadering',createdAt:'2026-12-01T10:00:00Z',expiresAt:'2026-12-31T10:00:00Z',format:'wav',sampleRate:16000,tempPath}))
+  const result=await recoverInterruptedSessions({sessionsDir,audioDir,recordings:[]})
+  assert.equal(result.recovered,1);assert.equal(result.recordings[0].status,'recovered');assert.equal(result.recordings[0].durationSeconds,1)
+  const wav=await fs.readFile(result.recordings[0].audioPath);assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(40),32000)
+  await fs.rm(root,{recursive:true,force:true})
+})

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "language": "nl",
+  "privacy": "synthetic text; no personal data",
+  "cases": [
+    {
+      "id": "planning",
+      "transcript": [
+        "De testmigratie staat gepland voor vrijdag om acht uur.",
+        "Spreker 1 stuurt woensdag de impactanalyse.",
+        "Wie controleert de terugvalprocedure?"
+      ],
+      "requiredFacts": ["vrijdag", "acht uur", "impactanalyse", "woensdag"],
+      "forbiddenFacts": ["maandag", "productiestoring", "goedgekeurd budget"],
+      "expectedDecisionTerms": ["gepland"],
+      "expectedActionTerms": ["stuurt"],
+      "expectedQuestionTerms": ["Wie"]
+    },
+    {
+      "id": "geen-besluit",
+      "transcript": [
+        "We hebben drie mogelijke locaties besproken.",
+        "Er is nog geen keuze gemaakt.",
+        "Volgende week bespreken we dit opnieuw."
+      ],
+      "requiredFacts": ["drie", "geen keuze", "volgende week"],
+      "forbiddenFacts": ["locatie gekozen", "Amsterdam bevestigd"],
+      "expectedDecisionTerms": [],
+      "expectedActionTerms": [],
+      "expectedQuestionTerms": []
+    }
+  ]
+}

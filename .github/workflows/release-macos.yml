@@ -1,0 +1,115 @@
+name: Release macOS
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: ./scripts/validate-release-tag.sh "${GITHUB_REF_NAME}"
+      - run: npm test
+      - run: npm run check
+      - run: npm run quality
+      - run: npm run audit:dependencies
+
+  build-macos:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Recordr/electron-41.5.0
+          key: recordr-electron-41.5.0-${{ matrix.arch }}
+      - run: npm ci --ignore-scripts
+      - run: ./scripts/validate-release-tag.sh "${GITHUB_REF_NAME}"
+      - name: Real empty-cache whisper provisioning smoke test
+        if: matrix.arch == 'arm64'
+        run: node scripts/e2e-whisper-provisioning-macos.cjs
+      - name: Build ad-hoc signed app
+        run: ./scripts/install-macos.sh --build-only
+      - name: Package app zip and DMG
+        run: ./scripts/package-macos-release.sh "${{ matrix.arch }}"
+      - name: Upload architecture artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Recordr-macOS-${{ matrix.arch }}
+          path: release/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build-macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Recordr-macOS-*
+          path: downloaded
+      - name: Flatten and verify release assets
+        run: |
+          mkdir -p release-assets
+          find downloaded -type f \( -name '*.app.zip' -o -name '*.dmg' -o -name '*.json' \) -exec cp {} release-assets/ \;
+          test "$(find release-assets -name '*.app.zip' | wc -l | tr -d ' ')" = "2"
+          test "$(find release-assets -name '*.dmg' | wc -l | tr -d ' ')" = "2"
+          cd release-assets
+          shasum -a 256 *.app.zip *.dmg *.json > SHA256SUMS.txt
+          shasum -c SHA256SUMS.txt
+      - name: Generate release notes
+        run: node scripts/release-notes.cjs release-notes.md
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node scripts/version.cjs version)"
+          BUILD="$(node scripts/version.cjs build)"
+          gh release create "${GITHUB_REF_NAME}" release-assets/* \
+            --verify-tag \
+            --title "Recordr ${VERSION} (build ${BUILD})" \
+            --notes-file release-notes.md

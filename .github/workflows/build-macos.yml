@@ -1,0 +1,50 @@
+name: Build macOS (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Recordr/electron-41.5.0
+          key: recordr-electron-41.5.0-${{ matrix.arch }}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run check
+      - run: npm run quality
+      - run: npm run audit:dependencies
+      - name: Real empty-cache whisper provisioning smoke test
+        if: matrix.arch == 'arm64'
+        run: node scripts/e2e-whisper-provisioning-macos.cjs
+      - name: Build ad-hoc signed app
+        run: ./scripts/install-macos.sh --build-only
+      - name: Package app zip and DMG
+        run: ./scripts/package-macos-release.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recordr-macOS-${{ matrix.arch }}
+          path: release/artifacts/*
+          if-no-files-found: error
+          retention-days: 14

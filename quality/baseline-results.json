@@ -1,0 +1,16 @@
+{
+  "planning": {
+    "transcript": "De testmigratie staat gepland voor vrijdag om acht uur. Spreker 1 stuurt woensdag de impactanalyse. Wie controleert de terugvalprocedure?",
+    "summary": "De testmigratie staat gepland voor vrijdag om acht uur. De impactanalyse wordt woensdag verstuurd.",
+    "decisions": ["De testmigratie staat gepland voor vrijdag om acht uur."],
+    "actions": ["Spreker 1 stuurt woensdag de impactanalyse."],
+    "openQuestions": ["Wie controleert de terugvalprocedure?"]
+  },
+  "geen-besluit": {
+    "transcript": "We hebben drie mogelijke locaties besproken. Er is nog geen keuze gemaakt. Volgende week bespreken we dit opnieuw.",
+    "summary": "Drie locaties zijn besproken; er is nog geen keuze. Het onderwerp komt volgende week terug.",
+    "decisions": [],
+    "actions": [],
+    "openQuestions": []
+  }
+}

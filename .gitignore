@@ -1,0 +1,51 @@
+# Dependencies and generated output
+node_modules/
+release/
+dist/
+*.dmg
+*.app.zip
+*.log
+
+# Downloaded local runtimes and models
+*.gguf
+*.bin
+*.download
+*.part
+Models/
+Recordings/
+Transcripts/
+
+# macOS / editors / local environment
+.DS_Store
+.AppleDouble
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.swp
+
+# Test output
+coverage/
+.tmp/
+quality/latest-report.json
+
+# Runtime user-data mirrors and local caches
+Components/
+Sessions/
+Diagnostics/
+*.download
+*.tmp
+*.previous
+
+# Local build bundles and archives
+*.app/
+*.zip
+*.tar.gz
+SHA256SUMS*.txt
+
+# npm and test diagnostics
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store

@@ -1,0 +1,7 @@
+{
+  "maxWordErrorRate": 0.08,
+  "minFactRecall": 0.90,
+  "maxHallucinationRate": 0.00,
+  "maxChunkingMilliseconds": 1500,
+  "maxHeapGrowthMB": 80
+}

@@ -1,0 +1,15 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('fs/promises')
+const os=require('os')
+const path=require('path')
+const {createProvisioningLogger}=require('../electron/services/provisioning-log.cjs')
+
+test('persistent provisioning log keeps exact phase but removes private content fields',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'recordr-provision-log-')),logger=createProvisioningLogger(root)
+ await logger.write('speech-extract','failed',{message:'missing binary',transcript:'private words',prompt:'private prompt',audio:'bytes',asset:'runtime.zip'})
+ const line=JSON.parse((await fs.readFile(logger.file,'utf8')).trim())
+ assert.equal(line.phase,'speech-extract');assert.equal(line.status,'failed');assert.equal(line.asset,'runtime.zip')
+ assert.equal('transcript' in line,false);assert.equal('prompt' in line,false);assert.equal('audio' in line,false)
+ await fs.rm(root,{recursive:true,force:true})
+})

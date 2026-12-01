@@ -1,0 +1,23 @@
+{
+  "name": "recordr",
+  "productName": "Recordr",
+  "version": "0.3.9",
+  "private": true,
+  "description": "Privacy-first lokale meetingrecorder voor macOS, voorbereid op Windows",
+  "main": "electron/main.cjs",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "scripts": {
+    "check": "node scripts/check-project.cjs",
+    "version:sync": "node scripts/sync-version.cjs",
+    "version:show": "node scripts/version.cjs json",
+    "test": "node --test tests/*.test.cjs",
+    "quality": "node scripts/run-quality-benchmark.cjs",
+    "audit:dependencies": "npm audit --omit=dev --audit-level=high",
+    "build:mac": "./scripts/install-macos.sh --build-only",
+    "release:notes": "node scripts/release-notes.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
